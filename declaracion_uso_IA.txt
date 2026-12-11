@@ -1,0 +1,24 @@
+============================================================================
+ADVENT OF CODE 2026 - ENTREGA 1/2
+DECLARACIÓN DE AUTORÍA Y USO DE INTELIGENCIA ARTIFICIAL 
+============================================================================ 
+
+Grupo / Integrantes: Marcos Osa Escribano, Jose Franscisco Nicolás Castaño Perdigon
+
+¿SE HA UTILIZADO IA EN ESTA ENTREGA? (Marcar una opción): 
+[ ] NO se ha utilizado ninguna herramienta de IA. 
+[x] SÍ se ha utilizado asistencia por IA. 
+ 
+EN CASO AFIRMATIVO: 
+- Herramienta(s) usada(s): (ej. ChatGPT, GitHub Copilot) 
+    Claude Code 
+
+- Uso principal: (ej. solución de errores de sintaxis, dudas de estructuras, 
+  planteamiento de la solución, generación de código...) 
+    Principalemnte para resolver dudas mientras se codeaba, y después de pasar nuestros propios tests
+    le hemos pedido sugerencias de tests más duros
+
+ 
+Declaración (marca la casilla)
+[x] Confirmamos que el código compila sin errores y hemos leído y respetamos 
+    las condiciones del Advent of Code que es encuentran en https://adventofcode.com/2026/about 
