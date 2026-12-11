@@ -13,6 +13,9 @@ Hay que encontrar los tres IDs más repetidos de una lista y multiplicarlos.
 Los waypoints repiten el ciclo `r o y g b v`. Cada instrucción lleva al robot al siguiente waypoint de ese color, y hay que sumar la distancia recorrida.
 
 
+### Día 3 — Foggy Forest
+Hay que contar los cuadrados alineados con la cuadrícula que tienen árboles en sus cuatro esquinas.
+
 ## Nota interna
 
 Cada día es un único fichero `.cpp` sin dependencias. Hace falta `g++` con soporte de C++17.
