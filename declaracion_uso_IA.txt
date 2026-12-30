@@ -1,24 +1,35 @@
 ============================================================================
-ADVENT OF CODE 2026 - ENTREGA 1/2
-DECLARACIÓN DE AUTORÍA Y USO DE INTELIGENCIA ARTIFICIAL 
-============================================================================ 
+ADVENT OF CODE 2026 - ENTREGA FINAL (DÍAS 1, 5, 7 Y 12)
+DECLARACIÓN DE AUTORÍA Y USO DE INTELIGENCIA ARTIFICIAL
+============================================================================
 
-Grupo / Integrantes: Marcos Osa Escribano, Jose Franscisco Nicolás Castaño Perdigon
+Grupo / Integrantes: Marcos Osa Escribano, José Nicolás Castaño
 
-¿SE HA UTILIZADO IA EN ESTA ENTREGA? (Marcar una opción): 
-[ ] NO se ha utilizado ninguna herramienta de IA. 
-[x] SÍ se ha utilizado asistencia por IA. 
- 
-EN CASO AFIRMATIVO: 
-- Herramienta(s) usada(s): (ej. ChatGPT, GitHub Copilot) 
-    Claude Code 
+¿SE HA UTILIZADO IA EN ESTA ENTREGA? (Marcar una opción):
+[ ] NO se ha utilizado ninguna herramienta de IA.
+[x] SÍ se ha utilizado asistencia por IA.
 
-- Uso principal: (ej. solución de errores de sintaxis, dudas de estructuras, 
-  planteamiento de la solución, generación de código...) 
-    Principalemnte para resolver dudas mientras se codeaba, y después de pasar nuestros propios tests
-    le hemos pedido sugerencias de tests más duros
+EN CASO AFIRMATIVO:
+- Herramienta(s) usada(s):
+    1. Claude Code
+    2. Gemini
 
- 
+- Qué partes se apoyaron en IA y uso principal:
+    1. Claude Code (trabajo previo sobre la primera entrega de los días 1 a 5):
+       Resolución de dudas puntuales durante la codificación y sugerencia de
+       casos de test adicionales más exigentes tras pasar nuestras propias
+       pruebas.
+    2. Gemini:
+       - Análisis de los enunciados y entradas de los días 6 a 12 para
+         seleccionar los problemas que mejor cubren Hashing, Grafos y
+         Programación Dinámica (incorporando los días 7 y 12 y descartando los
+         días 2, 3, 4, 9 y 11).
+
+    3. Ambas IAs han sido utilizadas para facilitar la comprensión de los probelmas, ya que en un primer momento
+    ambos teniamos cierta confusión.
+
+
 Declaración (marca la casilla)
-[x] Confirmamos que el código compila sin errores y hemos leído y respetamos 
-    las condiciones del Advent of Code que es encuentran en https://adventofcode.com/2026/about 
+[x] Confirmamos que el código compila sin errores y hemos leído y respetamos
+    las condiciones del Advent of Code que se encuentran en
+    https://adventofcode.com/2026/about

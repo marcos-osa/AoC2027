@@ -1,232 +1,211 @@
-#include <cstdlib>
+// Advent of Code 2026 - Día 1: Dusty Shed
+// Técnica PRA: Divide y vencerás (QuickSort adaptado: partición en tres bloques + descarte)
+//
+// La partición deja juntas todas las copias del pivote, así que su frecuencia es el tamaño
+// del bloque central. Los otros dos bloques son subproblemas independientes, y solo se
+// resuelven si son lo bastante grandes para contener un ID que entre en el Top-K.
+//
+// Complejidad (n = total de IDs, d = IDs distintos, K = 3):
+//   - Tiempo:   O(n log d) esperado (pivote aleatorio); O(n^2) en el peor caso
+//   - Espacio:  O(n) para los IDs; la búsqueda es in-place, con pila O(log n) esperada
+//
+// Uso de IA: declarado en ../declaracion_uso_IA.txt (partes, prompts y verificación).
+//
+// Compilación: g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic dia01.cpp -o dia01
+// Ejecución:   ./dia01 [ruta_input.txt]  (por defecto: input.txt)
+
+#include <cstddef>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
-inline std::string ficheroEntrada(int argc, char* argv[], const std::string& porDefecto) {
-    return argc > 1 ? std::string(argv[1]) : porDefecto;
-}
+struct Entrada {
+    long long id = 0;
+    size_t frecuencia = 0;
+};
 
-inline std::vector<std::string> leerLineas(const std::string& ruta) {
-    std::ifstream f(ruta);
-    if (!f) {
-        std::cerr << "No se puede abrir '" << ruta << "'." << std::endl
-                  << "Descarga tu entrada de adventofcode.com y guárdala ahí, "
-                  << "o pasa la ruta como argumento." << std::endl;
-        std::exit(1);
-    }
-    std::vector<std::string> lineas;
-    std::string s;
-    while (std::getline(f, s)) {
-        if (!s.empty() && s.back() == '\r') s.pop_back();
-        if (!s.empty()) lineas.push_back(s);
-    }
-    return lineas;
-}
+struct Estadisticas {
+    size_t particiones = 0;
+    size_t descartados = 0;  // IDs en bloques que no hizo falta seguir dividiendo
+};
 
-template <typename V>
-class HashTable {
+// Encuentra los K IDs más frecuentes mediante divide y vencerás.
+class BuscadorFrecuentes {
     private:
-        struct Nodo {
-            std::string key;
-            V value;
-            Nodo* next;
-            Nodo(const std::string& k, const V& v, Nodo* n) : key(k), value(v), next(n) {}
-        };
+        std::vector<long long> ids;
+        std::vector<Entrada> top;  // Mejores IDs vistos, de mejor a peor
+        size_t k;
+        std::mt19937 generador{2026};  // Semilla fija: ejecuciones reproducibles
+        Estadisticas stats{};
 
-        Nodo** tabla;
-        int m;
-        int n;
+        static std::string recortar(std::string s) {
+            size_t ini = 0;
+            while (ini < s.size() && (s[ini] == ' ' || s[ini] == '\t' || s[ini] == '\r'))
+                ini++;
+            size_t fin = s.size();
+            while (fin > ini && (s[fin - 1] == ' ' || s[fin - 1] == '\t' || s[fin - 1] == '\r'))
+                fin--;
+            return s.substr(ini, fin - ini);
+        }
 
-        static bool esPrimo(int x) {
-            if (x < 2) return false;
-            for (int d = 2; (long long)d * d <= x; d++)
-                if (x % d == 0) return false;
+        static long long parsearId(const std::string& texto) {
+            size_t pos = 0;
+            long long val = std::stoll(texto, &pos);
+            if (pos != texto.size()) {
+                throw std::runtime_error("ID numérico inválido: '" + texto + "'");
+            }
+            return val;
+        }
+
+        // Multiplicación con signo verificando desbordamiento en ISO C++17.
+        static bool multiplicarSeguro(long long a, long long b, long long& res) {
+            const long long maxLL = std::numeric_limits<long long>::max();
+            const long long minLL = std::numeric_limits<long long>::min();
+            if (a == 0 || b == 0) {
+                res = 0;
+                return true;
+            }
+            if (a > 0) {
+                if (b > 0 && a > maxLL / b) return false;
+                if (b < 0 && b < minLL / a) return false;
+            } else {
+                if (b > 0 && a < minLL / b) return false;
+                if (b < 0 && a < maxLL / b) return false;
+            }
+            res = a * b;
             return true;
         }
 
-        static int siguientePrimo(int x) {
-            while (!esPrimo(x)) x++;
-            return x;
+        // Mayor frecuencia primero; en empate, menor ID.
+        static bool esMejor(const Entrada& a, const Entrada& b) {
+            if (a.frecuencia != b.frecuencia) return a.frecuencia > b.frecuencia;
+            return a.id < b.id;
         }
 
-        int h(const std::string& key) const {
-            const unsigned long long X = 31;
-            unsigned long long hash = 0;
-            for (char c : key)
-                hash = (hash * X + (unsigned char)c) % m;
-            return (int)hash;
-        }
-
-        Nodo* buscarNodo(const std::string& key) const {
-            for (Nodo* p = tabla[h(key)]; p != nullptr; p = p->next)
-                if (p->key == key) return p;
-            return nullptr;
-        }
-
-        void rehash() {
-            int viejoM = m;
-            Nodo** vieja = tabla;
-            m = siguientePrimo(2 * viejoM + 1);
-            tabla = new Nodo*[m]();
-            for (int i = 0; i < viejoM; i++) {
-                Nodo* p = vieja[i];
-                while (p != nullptr) {
-                    Nodo* sig = p->next;
-                    int b = h(p->key);
-                    p->next = tabla[b];
-                    tabla[b] = p;
-                    p = sig;
-                }
+        // Inserta el candidato en su posición si está entre los k mejores vistos hasta ahora.
+        void actualizarTop(const Entrada& candidato) {
+            if (top.size() < k) {
+                top.push_back(candidato);
+            } else if (esMejor(candidato, top.back())) {
+                top.back() = candidato;
+            } else {
+                return;
             }
-            delete[] vieja;
+            for (size_t i = top.size() - 1; i > 0 && esMejor(top[i], top[i - 1]); i--) {
+                std::swap(top[i], top[i - 1]);
+            }
+        }
+
+        // Un bloque de t elementos contiene, como mucho, un ID repetido t veces.
+        bool puedeMejorar(size_t tamBloque) const {
+            return top.size() < k || tamBloque >= top.back().frecuencia;
+        }
+
+        // Reordena ids[ini, fin) en tres bloques (< pivote | = pivote | > pivote) en una sola
+        // pasada y devuelve los límites [izq, der) del bloque central.
+        std::pair<size_t, size_t> particionar(size_t ini, size_t fin) {
+            std::uniform_int_distribution<size_t> azar(ini, fin - 1);
+            const long long pivote = ids[azar(generador)];
+            size_t izq = ini;
+            size_t der = fin;
+            size_t i = ini;
+            while (i < der) {
+                if (ids[i] < pivote) std::swap(ids[i++], ids[izq++]);
+                else if (ids[i] > pivote) std::swap(ids[i], ids[--der]);
+                else i++;
+            }
+            stats.particiones++;
+            return {izq, der};
+        }
+
+        void resolverBloque(size_t ini, size_t fin) {
+            if (ini == fin) return;
+            if (!puedeMejorar(fin - ini)) {
+                stats.descartados += fin - ini;
+                return;
+            }
+
+            // Dividir: el bloque central ya está resuelto (es la frecuencia del pivote).
+            auto [izq, der] = particionar(ini, fin);
+            actualizarTop({ids[izq], der - izq});
+
+            // Vencer: primero el bloque mayor, que tiende a subir antes el listón del Top-K
+            // y permite descartar más elementos del otro.
+            if (izq - ini >= fin - der) {
+                resolverBloque(ini, izq);
+                resolverBloque(der, fin);
+            } else {
+                resolverBloque(der, fin);
+                resolverBloque(ini, izq);
+            }
         }
 
     public:
-        HashTable(int size = 101) : m(siguientePrimo(size)), n(0) {
-            tabla = new Nodo*[m]();
+        explicit BuscadorFrecuentes(size_t cuantos) : k(cuantos) {
+            if (k == 0) throw std::runtime_error("K debe ser mayor que 0.");
         }
 
-        ~HashTable() {
-            for (int i = 0; i < m; i++) {
-                Nodo* p = tabla[i];
-                while (p != nullptr) {
-                    Nodo* sig = p->next;
-                    delete p;
-                    p = sig;
+        void cargar(const std::string& ruta) {
+            std::ifstream f(ruta);
+            if (!f) throw std::runtime_error("No se puede abrir '" + ruta + "'.");
+            ids.clear();
+            std::string linea;
+            while (std::getline(f, linea)) {
+                linea = recortar(std::move(linea));
+                if (!linea.empty()) ids.push_back(parsearId(linea));
+            }
+        }
+
+        const std::vector<Entrada>& resolver() {
+            top.clear();
+            stats = Estadisticas{};
+            resolverBloque(0, ids.size());
+            if (top.size() < k) {
+                throw std::runtime_error("Hay menos de " + std::to_string(k) + " IDs distintos.");
+            }
+            return top;
+        }
+
+        long long producto() const {
+            long long res = 1;
+            for (const Entrada& e : top) {
+                if (!multiplicarSeguro(res, e.id, res)) {
+                    throw std::runtime_error("El producto de los IDs desborda long long.");
                 }
             }
-            delete[] tabla;
-        }
-
-        HashTable(const HashTable&) = delete;
-        HashTable& operator=(const HashTable&) = delete;
-
-        void insert(const std::string& key, const V& value) {
-            if (buscarNodo(key) != nullptr)
-                throw std::runtime_error("La clave '" + key + "' ya existe");
-            int b = h(key);
-            tabla[b] = new Nodo(key, value, tabla[b]);
-            n++;
-            if (n > 0.75 * m) rehash();
-        }
-
-        V search(const std::string& key) const {
-            Nodo* p = buscarNodo(key);
-            if (p == nullptr)
-                throw std::runtime_error("La clave '" + key + "' no existe");
-            return p->value;
-        }
-
-        bool contains(const std::string& key) const {
-            return buscarNodo(key) != nullptr;
-        }
-
-        void put(const std::string& key, const V& value) {
-            Nodo* p = buscarNodo(key);
-            if (p != nullptr) p->value = value;
-            else insert(key, value);
-        }
-
-        V remove(const std::string& key) {
-            int b = h(key);
-            Nodo* ant = nullptr;
-            for (Nodo* p = tabla[b]; p != nullptr; ant = p, p = p->next) {
-                if (p->key == key) {
-                    if (ant == nullptr) tabla[b] = p->next;
-                    else ant->next = p->next;
-                    V v = p->value;
-                    delete p;
-                    n--;
-                    return v;
-                }
-            }
-            throw std::runtime_error("La clave '" + key + "' no existe");
-        }
-
-        int entries() const { return n; }
-        int capacity() const { return m; }
-
-        std::vector<std::pair<std::string, V>> items() const {
-            std::vector<std::pair<std::string, V>> res;
-            for (int i = 0; i < m; i++)
-                for (Nodo* p = tabla[i]; p != nullptr; p = p->next)
-                    res.push_back({p->key, p->value});
             return res;
         }
+
+        size_t totalLeidos() const { return ids.size(); }
+        const Estadisticas& estadisticas() const { return stats; }
 };
 
-template <typename T, typename Cmp>
-void merge(std::vector<T>& A, int l, int m, int r, Cmp menor) {
-    std::vector<T> O;
-    O.reserve(r - l + 1);
-    int i = l, j = m + 1;
-    while (i <= m && j <= r) {
-        if (!menor(A[j], A[i])) O.push_back(A[i++]);
-        else                    O.push_back(A[j++]);
-    }
-    while (i <= m) O.push_back(A[i++]);
-    while (j <= r) O.push_back(A[j++]);
-    for (int k = 0; k < (int)O.size(); k++)
-        A[l + k] = O[k];
-}
-
-template <typename T, typename Cmp>
-void mergeSort(std::vector<T>& A, int l, int r, Cmp menor) {
-    if (l < r) {
-        int m = l + (r - l) / 2;
-        mergeSort(A, l, m, menor);
-        mergeSort(A, m + 1, r, menor);
-        merge(A, l, m, r, menor);
-    }
-}
-
-template <typename T, typename Cmp>
-void mergeSort(std::vector<T>& A, Cmp menor) {
-    if (!A.empty()) mergeSort(A, 0, (int)A.size() - 1, menor);
-}
-
-using Par = std::pair<std::string, int>;
-
-std::vector<Par> contarFrecuencias(const std::vector<std::string>& ids) {
-    HashTable<int> frecuencia;
-    for (const std::string& id : ids) {
-        if (frecuencia.contains(id))
-            frecuencia.put(id, frecuencia.search(id) + 1);
-        else
-            frecuencia.insert(id, 1);
-    }
-    return frecuencia.items();
-}
-
-long long parte1(const std::vector<std::string>& ids) {
-    std::vector<Par> pares = contarFrecuencias(ids);
-
-    mergeSort(pares, [](const Par& a, const Par& b) {
-        if (a.second != b.second) return a.second > b.second;
-        return std::stoll(a.first) < std::stoll(b.first);
-    });
-
-    if (pares.size() < 3) {
-        std::cerr << "Hay menos de 3 IDs distintos" << std::endl;
-        return 0;
-    }
-
-    long long producto = 1;
-    for (int i = 0; i < 3; i++) {
-        std::cout << "  Top " << i + 1 << ": ID " << pares[i].first
-                  << " (" << pares[i].second << " veces)" << std::endl;
-        producto *= std::stoll(pares[i].first);
-    }
-    return producto;
-}
-
 int main(int argc, char* argv[]) {
-    std::vector<std::string> ids = leerLineas(ficheroEntrada(argc, argv, "input.txt"));
-    std::cout << "Día 1 - Parte 1: " << std::endl;
-    long long r = parte1(ids);
-    std::cout << "  Resultado: " << r << std::endl;
+    try {
+        constexpr size_t K = 3;
+        std::string ruta = (argc > 1) ? std::string(argv[1]) : "input.txt";
+
+        BuscadorFrecuentes buscador(K);
+        buscador.cargar(ruta);
+        const std::vector<Entrada>& top = buscador.resolver();
+
+        std::cout << "Día 1 - Parte 1:\n"
+                  << "  IDs leídos: " << buscador.totalLeidos()
+                  << " | Particiones: " << buscador.estadisticas().particiones
+                  << " | IDs descartados: " << buscador.estadisticas().descartados << "\n";
+        for (size_t i = 0; i < top.size(); i++) {
+            std::cout << "  Top " << (i + 1) << ": ID " << top[i].id
+                      << " (" << top[i].frecuencia << " veces)\n";
+        }
+        std::cout << "  Resultado: " << buscador.producto() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << "\n";
+        return 1;
+    }
     return 0;
 }
