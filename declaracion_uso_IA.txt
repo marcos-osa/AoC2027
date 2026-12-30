@@ -26,7 +26,8 @@ EN CASO AFIRMATIVO:
          días 2, 3, 4, 9 y 11).
 
     3. Ambas IAs han sido utilizadas para facilitar la comprensión de los probelmas, ya que en un primer momento
-    ambos teniamos cierta confusión.
+    ambos teniamos cierta confusión. Una vez realizados nuestros propios tests, la IA nos ha propuesto nuevos con los cuales
+    hemos podido ir ajustando partes del codigo.
 
 
 Declaración (marca la casilla)
